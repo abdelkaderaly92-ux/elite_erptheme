@@ -1,4 +1,17 @@
-# Elite ERPNext Theme v3.0 — Full Auto Interface Pack
+# Elite ERPNext Theme v4.0 — Full ERP Navigation
+
+**V4** يجعل Elite ERP نقطة الدخول الأساسية للعمل اليومي: روابط مباشرة لكل عروض الأسعار، طلبات البيع، فواتير المبيعات، التحصيلات، المشتريات، المخزون، الحسابات والتقارير، مع هوية زرقاء كاملة.
+
+## أهم إضافات V4
+- مركز وصول سريع داخل كل لوحة لعرض **كل المستندات** وليس أحدثها فقط.
+- كل عروض الأسعار / كل طلبات البيع / كل الفواتير / التحصيلات والمرتجعات.
+- المشتريات: RFQ، Supplier Quotation، PO، Purchase Receipt، Purchase Invoice.
+- المخزون: Item، Warehouse، Material Request، Stock Entry، Reconciliation، Stock Ledger.
+- الحسابات: Payment Entry، Journal Entry، GL، Trial Balance، P&L، Bank Reconciliation.
+- روابط المشاريع وHR والتصنيع والجودة.
+- اللون الأساسي أزرق `#2563EB` والـhover `#1D4ED8`.
+- فتح القوائم والنماذج الأصلية لـERPNext داخل نفس الثيم للحفاظ على الصلاحيات وSubmit/Cancel والطباعة والتعليقات والمرفقات.
+
 
 نسخة كاملة لـ ERPNext/Frappe v15 مصممة لتُرفع وتُثبت مرة واحدة، ثم تنشئ الواجهات تلقائيًا بدون تعديل Core ERPNext.
 
