@@ -168,3 +168,7 @@ body.elite-erp-theme{background:var(--elite-bg)!important;color:var(--elite-text
 /* V6 FINAL — grouped complete navigation */
 .elite-doc-groups{display:flex;flex-direction:column;gap:16px}.elite-doc-group{border-top:1px solid #eef2f7;padding-top:13px}.elite-doc-group:first-child{border-top:0;padding-top:0}.elite-doc-group h4{font-size:12px;font-weight:850;color:#475467;margin:0 0 9px}.elite-doc-group .elite-doc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.elite-doc-hub{border-top:3px solid #2563eb}.elite-doc-link{min-height:54px}.elite-doc-link strong{white-space:normal;line-height:1.35}.elite-command-results a[href*="/quotation/"],.elite-command-results a[href*="/sales-invoice/"],.elite-command-results a[href*="/purchase-invoice/"]{border-inline-start:2px solid #bfdbfe}
 @media(max-width:1200px){.elite-doc-group .elite-doc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.elite-doc-group .elite-doc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.elite-doc-group .elite-doc-grid{grid-template-columns:1fr}}
+
+/* V6.1: keep the complete document directory at the end of each module dashboard */
+.elite-dashboard-table-grid + .elite-doc-hub{margin-top:22px;margin-bottom:8px}
+.elite-doc-hub-head{padding-top:2px}
