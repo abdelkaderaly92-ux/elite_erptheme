@@ -12,50 +12,81 @@
   ];
   const MODULE_LINKS = {
     sales: [
-      ["كل العملاء","Customer","users"],
-      ["كل عروض الأسعار","Quotation","tag"],
-      ["كل طلبات البيع","Sales Order","file-text"],
-      ["كل إشعارات التسليم","Delivery Note","truck"],
-      ["كل فواتير المبيعات","Sales Invoice","file"],
-      ["كل التحصيلات","Payment Entry","credit-card", {filters:[["Payment Entry","payment_type","=","Receive"]]}],
-      ["المرتجعات","Sales Invoice","rotate-ccw", {filters:[["Sales Invoice","is_return","=",1]]}],
-      ["تقارير المبيعات",null,"bar-chart-2", {route:"/app/query-report/Sales Analytics"}]
+      {title:"العملاء والبيانات الأساسية", links:[
+        ["كل العملاء","Customer","users"],["جهات الاتصال","Contact","phone"],["العناوين","Address","map-pin"],["مجموعات العملاء","Customer Group","layers"],["المناطق","Territory","map"],["مندوبو المبيعات","Sales Person","user-check"],["قوائم الأسعار","Price List","list"],["أسعار الأصناف","Item Price","tag"],["قواعد التسعير","Pricing Rule","percent"]
+      ]},
+      {title:"دورة المبيعات", links:[
+        ["العملاء المحتملون","Lead","user-plus"],["الفرص البيعية","Opportunity","target"],["كل عروض الأسعار","Quotation","tag"],["كل طلبات البيع","Sales Order","file-text"],["كل أذون التسليم","Delivery Note","truck"],["كل فواتير المبيعات","Sales Invoice","file"],["كل التحصيلات","Payment Entry","credit-card",{filters:[["Payment Entry","payment_type","=","Receive"]]}]
+      ]},
+      {title:"المرتجعات والمتابعة", links:[
+        ["مرتجعات المبيعات","Sales Invoice","rotate-ccw",{filters:[["Sales Invoice","is_return","=",1]]}],["مرتجعات التسليم","Delivery Note","rotate-ccw",{filters:[["Delivery Note","is_return","=",1]]}],["طلبات الدفع","Payment Request","send"],["حالات عروض الأسعار المفتوحة","Quotation","clock",{filters:[["Quotation","docstatus","=",1],["Quotation","status","not in",["Ordered","Lost"]]]}]
+      ]},
+      {title:"تقارير المبيعات", links:[
+        ["تحليلات المبيعات",null,"bar-chart-2",{route:"/app/query-report/Sales Analytics"}],["سجل المبيعات",null,"book-open",{route:"/app/query-report/Sales Register"}],["حسابات العملاء المدينة",null,"users",{route:"/app/query-report/Accounts Receivable"}]
+      ]}
     ],
     purchases: [
-      ["كل الموردين","Supplier","users"],
-      ["طلبات المواد","Material Request","clipboard"],
-      ["طلبات عروض الموردين","Request for Quotation","mail"],
-      ["عروض الموردين","Supplier Quotation","tag"],
-      ["أوامر الشراء","Purchase Order","shopping-cart"],
-      ["استلام المشتريات","Purchase Receipt","package"],
-      ["فواتير المشتريات","Purchase Invoice","file"],
-      ["مدفوعات الموردين","Payment Entry","credit-card", {filters:[["Payment Entry","payment_type","=","Pay"]]}]
+      {title:"الموردون والبيانات الأساسية", links:[
+        ["كل الموردين","Supplier","users"],["مجموعات الموردين","Supplier Group","layers"],["جهات الاتصال","Contact","phone"],["العناوين","Address","map-pin"],["قوائم الأسعار","Price List","list"],["أسعار الأصناف","Item Price","tag"]
+      ]},
+      {title:"دورة المشتريات", links:[
+        ["كل طلبات المواد","Material Request","clipboard"],["طلبات عروض الموردين","Request for Quotation","mail"],["كل عروض الموردين","Supplier Quotation","tag"],["كل أوامر الشراء","Purchase Order","shopping-cart"],["كل أذون الاستلام","Purchase Receipt","package"],["كل فواتير المشتريات","Purchase Invoice","file"],["مدفوعات الموردين","Payment Entry","credit-card",{filters:[["Payment Entry","payment_type","=","Pay"]]}]
+      ]},
+      {title:"المرتجعات والمتابعة", links:[
+        ["مرتجعات المشتريات","Purchase Invoice","rotate-ccw",{filters:[["Purchase Invoice","is_return","=",1]]}],["مرتجعات الاستلام","Purchase Receipt","rotate-ccw",{filters:[["Purchase Receipt","is_return","=",1]]}],["طلبات الدفع","Payment Request","send"]
+      ]},
+      {title:"تقارير المشتريات", links:[
+        ["تحليلات المشتريات",null,"bar-chart-2",{route:"/app/query-report/Purchase Analytics"}],["سجل المشتريات",null,"book-open",{route:"/app/query-report/Purchase Register"}],["حسابات الموردين الدائنة",null,"users",{route:"/app/query-report/Accounts Payable"}]
+      ]}
     ],
     stock: [
-      ["كل الأصناف","Item","box"],
-      ["المخازن","Warehouse","home"],
-      ["طلبات المواد","Material Request","clipboard"],
-      ["حركات المخزون","Stock Entry","repeat"],
-      ["التسليمات","Delivery Note","truck"],
-      ["استلام المشتريات","Purchase Receipt","package"],
-      ["تسوية المخزون","Stock Reconciliation","check-square"],
-      ["دفتر المخزون",null,"book-open", {route:"/app/query-report/Stock Ledger"}]
+      {title:"الأصناف والمخازن", links:[
+        ["كل الأصناف","Item","box"],["مجموعات الأصناف","Item Group","layers"],["العلامات التجارية","Brand","award"],["وحدات القياس","UOM","maximize"],["كل المخازن","Warehouse","home"],["الأرقام التسلسلية","Serial No","hash"],["الدفعات","Batch","archive"]
+      ]},
+      {title:"حركات المخزون", links:[
+        ["طلبات المواد","Material Request","clipboard"],["كل حركات المخزون","Stock Entry","repeat"],["تسوية المخزون","Stock Reconciliation","check-square"],["كل أذون التسليم","Delivery Note","truck"],["كل أذون الاستلام","Purchase Receipt","package"],["Packing Slip","Packing Slip","package"]
+      ]},
+      {title:"تقارير المخزون", links:[
+        ["دفتر المخزون",null,"book-open",{route:"/app/query-report/Stock Ledger"}],["رصيد المخزون",null,"bar-chart-2",{route:"/app/query-report/Stock Balance"}],["أعمار المخزون",null,"clock",{route:"/app/query-report/Stock Ageing"}],["تحليلات المخزون",null,"trending-up",{route:"/app/query-report/Stock Analytics"}]
+      ]}
     ],
     accounts: [
-      ["سندات الدفع والتحصيل","Payment Entry","credit-card"],
-      ["القيود اليومية","Journal Entry","edit-3"],
-      ["فواتير المبيعات","Sales Invoice","file"],
-      ["فواتير المشتريات","Purchase Invoice","file"],
-      ["تسوية البنك","Bank Reconciliation Tool","check-circle", {route:"/app/bank-reconciliation-tool"}],
-      ["دفتر الأستاذ",null,"book-open", {route:"/app/query-report/General Ledger"}],
-      ["ميزان المراجعة",null,"bar-chart-2", {route:"/app/query-report/Trial Balance"}],
-      ["الأرباح والخسائر",null,"trending-up", {route:"/app/query-report/Profit and Loss Statement"}]
+      {title:"المعاملات المالية", links:[
+        ["كل فواتير المبيعات","Sales Invoice","file"],["كل فواتير المشتريات","Purchase Invoice","file"],["سندات القبض والصرف","Payment Entry","credit-card"],["القيود اليومية","Journal Entry","edit-3"],["طلبات الدفع","Payment Request","send"]
+      ]},
+      {title:"الحسابات والبنوك", links:[
+        ["دليل الحسابات","Account","book"],["مراكز التكلفة","Cost Center","target"],["الحسابات البنكية","Bank Account","briefcase"],["طرق الدفع","Mode of Payment","credit-card"],["العملات","Currency","dollar-sign"],["السنوات المالية","Fiscal Year","calendar"],["تسوية البنك","Bank Reconciliation Tool","check-circle",{route:"/app/bank-reconciliation-tool"}]
+      ]},
+      {title:"التقارير المحاسبية", links:[
+        ["دفتر الأستاذ",null,"book-open",{route:"/app/query-report/General Ledger"}],["ميزان المراجعة",null,"bar-chart-2",{route:"/app/query-report/Trial Balance"}],["الأرباح والخسائر",null,"trending-up",{route:"/app/query-report/Profit and Loss Statement"}],["الميزانية العمومية",null,"layers",{route:"/app/query-report/Balance Sheet"}],["التدفق النقدي",null,"activity",{route:"/app/query-report/Cash Flow"}],["حسابات العملاء المدينة",null,"users",{route:"/app/query-report/Accounts Receivable"}],["حسابات الموردين الدائنة",null,"users",{route:"/app/query-report/Accounts Payable"}]
+      ]}
     ],
-    projects: [["كل المشاريع","Project","briefcase"],["كل المهام","Task","check-square"],["Timesheet","Timesheet","clock"]],
-    hr: [["الموظفون","Employee","users"],["الحضور","Attendance","check-circle"],["الإجازات","Leave Application","calendar"],["الرواتب","Salary Slip","file-text"]],
-    manufacturing: [["أوامر العمل","Work Order","settings"],["BOM","BOM","layers"],["خطط الإنتاج","Production Plan","clipboard"],["حركات التصنيع","Stock Entry","repeat"]],
-    quality: [["فحص الجودة","Quality Inspection","shield"],["إجراء الجودة","Quality Action","check-circle"],["ملاحظات الجودة","Quality Feedback","message-square"]],
-    dashboard: [["عروض الأسعار","Quotation","tag"],["فواتير المبيعات","Sales Invoice","file"],["طلبات البيع","Sales Order","file-text"],["أوامر الشراء","Purchase Order","shopping-cart"],["سندات الدفع","Payment Entry","credit-card"],["الأصناف","Item","box"]]
+    projects: [
+      {title:"إدارة المشاريع", links:[["كل المشاريع","Project","briefcase"],["كل المهام","Task","check-square"],["قوالب المشاريع","Project Template","copy"],["أنواع المشاريع","Project Type","layers"]]},
+      {title:"الوقت والتكلفة", links:[["Timesheets","Timesheet","clock"],["أنواع الأنشطة","Activity Type","activity"],["تكلفة الأنشطة","Activity Cost","dollar-sign"],["مطالبات المصروفات","Expense Claim","file-text"]]},
+      {title:"تقارير المشاريع", links:[["ملخص المشروع",null,"bar-chart-2",{route:"/app/query-report/Project Summary"}],["تحليل الربحية",null,"trending-up",{route:"/app/query-report/Project Profitability"}]]}
+    ],
+    hr: [
+      {title:"الموظفون والهيكل", links:[["كل الموظفين","Employee","users"],["الأقسام","Department","layers"],["المسميات الوظيفية","Designation","briefcase"],["الفروع","Branch","map-pin"],["قوائم العطلات","Holiday List","calendar"]]},
+      {title:"الحضور والدوام", links:[["الحضور","Attendance","check-circle"],["طلبات الحضور","Attendance Request","clipboard"],["سجلات دخول الموظفين","Employee Checkin","clock"],["أنواع الورديات","Shift Type","clock"],["تعيينات الورديات","Shift Assignment","calendar"]]},
+      {title:"الإجازات والمصروفات", links:[["طلبات الإجازة","Leave Application","calendar"],["تخصيص الإجازات","Leave Allocation","calendar"],["أنواع الإجازات","Leave Type","list"],["مطالبات المصروفات","Expense Claim","file-text"],["سلف الموظفين","Employee Advance","credit-card"]]},
+      {title:"الرواتب", links:[["هياكل الرواتب","Salary Structure","layers"],["مسيرات الرواتب","Payroll Entry","play"],["قسائم الرواتب","Salary Slip","file-text"]]}
+    ],
+    manufacturing: [
+      {title:"الهندسة والتخطيط", links:[["كل BOM","BOM","layers"],["خطط الإنتاج","Production Plan","clipboard"],["العمليات","Operation","settings"],["محطات العمل","Workstation","tool"],["Routes","Routing","git-branch"]]},
+      {title:"التنفيذ", links:[["كل أوامر العمل","Work Order","settings"],["بطاقات العمل","Job Card","file-text"],["حركات التصنيع","Stock Entry","repeat"]]},
+      {title:"تقارير التصنيع", links:[["تحليلات الإنتاج",null,"bar-chart-2",{route:"/app/query-report/Production Analytics"}],["ملخص أوامر العمل",null,"book-open",{route:"/app/query-report/Work Order Summary"}]]}
+    ],
+    quality: [
+      {title:"الفحص والجودة", links:[["كل فحوصات الجودة","Quality Inspection","shield"],["قوالب فحص الجودة","Quality Inspection Template","clipboard"],["إجراءات الجودة","Quality Action","check-circle"],["ملاحظات الجودة","Quality Feedback","message-square"]]},
+      {title:"نظام الجودة", links:[["أهداف الجودة","Quality Goal","target"],["إجراءات الجودة القياسية","Quality Procedure","list"],["مراجعات الجودة","Quality Review","search"]]}
+    ],
+    dashboard: [
+      {title:"المبيعات والعملاء", links:[["كل العملاء","Customer","users"],["كل عروض الأسعار","Quotation","tag"],["كل طلبات البيع","Sales Order","file-text"],["كل أذون التسليم","Delivery Note","truck"],["كل فواتير المبيعات","Sales Invoice","file"]]},
+      {title:"المشتريات والموردون", links:[["كل الموردين","Supplier","users"],["طلبات المواد","Material Request","clipboard"],["أوامر الشراء","Purchase Order","shopping-cart"],["أذون الاستلام","Purchase Receipt","package"],["فواتير المشتريات","Purchase Invoice","file"]]},
+      {title:"المالية والمخزون", links:[["سندات القبض والصرف","Payment Entry","credit-card"],["القيود اليومية","Journal Entry","edit-3"],["كل الأصناف","Item","box"],["كل المخازن","Warehouse","home"],["حركات المخزون","Stock Entry","repeat"]]},
+      {title:"التشغيل", links:[["المشاريع","Project","briefcase"],["المهام","Task","check-square"],["الموظفون","Employee","users"],["أوامر العمل","Work Order","settings"],["فحوصات الجودة","Quality Inspection","shield"]]}
+    ]
   };
   const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
   const icon = (name, size="md") => frappe.utils.icon(name || "circle", size);
@@ -101,9 +132,10 @@
     try { return `${base}?filters=${encodeURIComponent(JSON.stringify(opts.filters))}`; } catch(e){ return base; }
   }
   function documentHub(module){
-    const links=MODULE_LINKS[module]||[];
-    if(!links.length) return "";
-    return `<section class="elite-doc-hub"><div class="elite-doc-hub-head"><div><h3>${__("الوصول السريع لكل المستندات")}</h3><p>${__("افتح كل العروض والفواتير والطلبات والتقارير مباشرة بدون الرجوع لواجهات النظام القديمة")}</p></div></div><div class="elite-doc-grid">${links.map(([label,dt,ico,opts])=>`<a class="elite-doc-link" href="${esc(listRoute(dt,opts||{}))}"><span class="elite-doc-icon">${icon(ico||"file","sm")}</span><strong>${esc(label)}</strong><span class="elite-doc-arrow">←</span></a>`).join("")}</div></section>`;
+    const groups=MODULE_LINKS[module]||[];
+    if(!groups.length) return "";
+    const cards=groups.map(group=>`<div class="elite-doc-group"><h4>${esc(group.title||"")}</h4><div class="elite-doc-grid">${(group.links||[]).map(([label,dt,ico,opts])=>`<a class="elite-doc-link" href="${esc(listRoute(dt,opts||{}))}"><span class="elite-doc-icon">${icon(ico||"file","sm")}</span><strong>${esc(label)}</strong><span class="elite-doc-arrow">←</span></a>`).join("")}</div></div>`).join("");
+    return `<section class="elite-doc-hub"><div class="elite-doc-hub-head"><div><h3>${__("كل المستندات والبيانات")}</h3><p>${__("وصول مباشر لكل العملاء والموردين والعروض والطلبات والأذون والفواتير والمدفوعات والتقارير من داخل Elite ERP")}</p></div></div><div class="elite-doc-groups">${cards}</div></section>`;
   }
   function render(root,data){
     root.innerHTML = `${localNav(data.module)}${documentHub(data.module)}<div class="elite-kpi-grid">${(data.kpis||[]).map(k=>kpiCard(k,data.currency)).join("")}</div><div class="elite-dashboard-two-col"><section class="elite-panel elite-chart-panel"><div class="elite-panel-head"><h3>${esc(data.chart?.title||"")}</h3><span>${__("هذا العام")}</span></div>${chart(data.chart?.values||[])}</section><section class="elite-panel"><div class="elite-panel-head"><h3>${esc(data.ranking?.title||"")}</h3></div><div class="elite-top-customers">${ranking(data.ranking||{},data.currency)}</div></section></div><h3 class="elite-section-title">${__("إجراءات سريعة")}</h3><div class="elite-quick-grid">${(data.quick_actions||[]).map(quickAction).join("")}</div><div class="elite-dashboard-table-grid">${(data.tables||[]).map(t=>tableCard(t,data.currency)).join("")}</div>`;
