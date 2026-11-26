@@ -5,64 +5,113 @@ import frappe
 from frappe.utils import flt, get_first_day, get_last_day, nowdate
 
 
-def _exists(doctype: str) -> bool:
-    return bool(frappe.db.exists("DocType", doctype))
+# Per-request state; never share company selection across users.
+from contextvars import ContextVar
+
+_context = ContextVar("elite_dashboard_context")
 
 
-def _can_read(doctype: str) -> bool:
-    try:
-        return _exists(doctype) and frappe.has_permission(doctype, "read")
-    except Exception:
+def _warning(message):
+    warnings = _context.get()["warnings"]
+    if message not in warnings:
+        warnings.append(message)
+
+
+def _can_read(doctype):
+    if not frappe.db.exists("DocType", doctype) or not frappe.has_permission(doctype, "read"):
+        _warning(f"بيانات {doctype} غير متاحة أو ليست لديك صلاحية قراءتها.")
         return False
+    return True
 
 
-def _sum(doctype: str, filters: dict, field: str) -> float:
-    if not _can_read(doctype):
-        return 0.0
+def _filters(doctype, filters=None):
+    result = dict(filters or {})
+    if frappe.get_meta(doctype).has_field("company"):
+        result["company"] = _context.get()["company"]
+    return result
+
+
+def _query(doctype, **kwargs):
+    # get_list retains Frappe's row-level/user permissions.
     try:
-        rows = frappe.get_list(doctype, filters=filters, fields=[f"sum({field}) as total"], limit_page_length=1)
-        return flt(rows[0].get("total")) if rows else 0.0
+        kwargs["filters"] = _filters(doctype, kwargs.get("filters"))
+        return frappe.get_list(doctype, **kwargs)
     except Exception:
-        return 0.0
+        frappe.log_error(title="Elite dashboard query", message=frappe.get_traceback())
+        _warning(f"تعذر تحميل بيانات {doctype}. راجع سجل الأخطاء.")
+        return None
 
 
-def _count(doctype: str, filters: dict | None = None) -> int:
+def _outstanding(doctype, filters, group_field=None):
+    # Outstanding is in party-account currency, not necessarily invoice currency.
+    groups = ([group_field] if group_field else []) + ["party_account_currency", "currency", "conversion_rate"]
+    rows = _query(doctype, filters=filters, fields=groups + ["sum(outstanding_amount) as total"],
+                  group_by=", ".join(groups), order_by="", limit_page_length=0)
+    if rows is None:
+        return None
+    totals = {}
+    for row in rows:
+        value = flt(row.get("total"))
+        if row.get("party_account_currency") != _currency():
+            if row.get("party_account_currency") != row.get("currency") or flt(row.get("conversion_rate")) <= 0:
+                _warning("تعذر تحويل بعض الذمم إلى عملة الشركة؛ لم يتم عرض إجمالي غير مكتمل.")
+                return None
+            value *= flt(row["conversion_rate"])
+        key = row.get(group_field) if group_field else "total"
+        totals[key] = totals.get(key, 0) + value
+    return totals
+
+
+def _sum(doctype, filters, field):
     if not _can_read(doctype):
-        return 0
-    try:
-        rows = frappe.get_list(doctype, filters=filters or {}, fields=["name"], limit_page_length=5000)
-        return len(rows)
-    except Exception:
-        return 0
+        return None
+    if field == "outstanding_amount":
+        totals = _outstanding(doctype, filters)
+        return totals.get("total", 0) if totals is not None else None
+    field = "base_grand_total" if field == "grand_total" else field
+    rows = _query(doctype, filters=filters, fields=[f"sum({field}) as total"], order_by="", limit_page_length=1)
+    return (flt(rows[0].get("total")) if rows else 0.0) if rows is not None else None
 
 
-def _recent(doctype: str, fields: list[str], filters: dict | None = None, limit: int = 6, order_by: str = "modified desc"):
+def _count(doctype, filters=None):
+    if not _can_read(doctype):
+        return None
+    rows = _query(doctype, filters=filters, fields=["count(distinct name) as total"], order_by="", limit_page_length=1)
+    return int(rows[0]["total"]) if rows else (0 if rows is not None else None)
+
+
+def _recent(doctype, fields, filters=None, limit=6, order_by="modified desc"):
     if not _can_read(doctype):
         return []
-    try:
-        return frappe.get_list(doctype, filters=filters or {}, fields=fields, order_by=order_by, limit_page_length=limit)
-    except Exception:
-        return []
+    fields = list(fields)
+    if "grand_total" in fields:
+        fields[fields.index("grand_total")] = "base_grand_total as grand_total"
+    if "paid_amount" in fields and doctype == "Payment Entry":
+        fields[fields.index("paid_amount")] = "base_paid_amount as paid_amount"
+    if "outstanding_amount" in fields:
+        fields.append("party_account_currency as display_currency")
+    return _query(doctype, filters=filters, fields=fields, order_by=order_by, limit_page_length=limit) or []
 
 
-def _group_sum(doctype: str, group_field: str, amount_field: str, filters: dict | None = None, limit: int = 5):
+def _group_sum(doctype, group_field, amount_field, filters=None, limit=5):
     if not _can_read(doctype):
         return []
-    try:
-        return frappe.get_list(
-            doctype,
-            filters=filters or {},
-            fields=[group_field, f"sum({amount_field}) as total"],
-            group_by=group_field,
-            order_by="total desc",
-            limit_page_length=limit,
-        )
-    except Exception:
-        return []
+    if amount_field == "outstanding_amount":
+        totals = _outstanding(doctype, filters, group_field)
+        if totals is None:
+            return []
+        return [{group_field: key, "total": value} for key, value in sorted(totals.items(), key=lambda x: x[1], reverse=True)[:limit]]
+    amount_field = "base_grand_total" if amount_field == "grand_total" else amount_field
+    return _query(doctype, filters=filters, fields=[group_field, f"sum({amount_field}) as total"],
+                  group_by=group_field, order_by="total desc", limit_page_length=limit) or []
+
+
+def _difference(left, right):
+    return left - right if left is not None and right is not None else None
 
 
 def _monthly_sum(doctype: str, date_field: str, amount_field: str, base_filters: dict | None = None):
-    year = date.today().year
+    year = int(nowdate()[:4])
     out = []
     for month in range(1, 13):
         start = date(year, month, 1)
@@ -74,7 +123,7 @@ def _monthly_sum(doctype: str, date_field: str, amount_field: str, base_filters:
 
 
 def _currency():
-    return frappe.defaults.get_global_default("currency") or "SAR"
+    return _context.get()["currency"]
 
 
 def _base_payload(module: str, title: str):
@@ -82,6 +131,8 @@ def _base_payload(module: str, title: str):
         "module": module,
         "title": title,
         "currency": _currency(),
+        "company": _context.get()["company"],
+        "warnings": _context.get()["warnings"],
         "generated_on": frappe.utils.now_datetime(),
         "kpis": [],
         "chart": {"title": "", "values": []},
@@ -115,7 +166,7 @@ def _sales():
         _kpi("طلبات البيع", _count("Sales Order", {"docstatus": 1, "status": ["not in", ["Completed", "Closed"]]}), "file-text", "blue"),
         _kpi("العملاء", _count("Customer"), "users", "purple"),
     ]
-    p["chart"] = {"title": "مبيعات آخر 12 شهر", "values": _monthly_sum("Sales Invoice", "posting_date", "grand_total", {"docstatus": 1, "is_return": 0})}
+    p["chart"] = {"title": "مبيعات السنة الحالية", "values": _monthly_sum("Sales Invoice", "posting_date", "grand_total", {"docstatus": 1, "is_return": 0})}
     p["ranking"] = {"title": "أفضل العملاء هذا الشهر", "rows": _group_sum("Sales Invoice", "customer", "grand_total", {"docstatus": 1, "posting_date": ["between", [start, end]], "is_return": 0})}
     p["quick_actions"] = [
         _action("فاتورة جديدة", "Sales Invoice", "file-plus"), _action("عرض سعر", "Quotation", "tag"),
@@ -160,11 +211,11 @@ def _accounts():
     income=_sum("Sales Invoice",{"docstatus":1,"posting_date":["between",[start,end]],"is_return":0},"grand_total")
     expense=_sum("Purchase Invoice",{"docstatus":1,"posting_date":["between",[start,end]],"is_return":0},"grand_total")
     p["kpis"]=[
-        _kpi("إيرادات الشهر",income,"trending-up","green",True),_kpi("مصروفات الشهر",expense,"trending-down","orange",True),
-        _kpi("صافي الشهر",income-expense,"activity","blue",True),_kpi("الذمم المدينة",_sum("Sales Invoice",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0},"outstanding_amount"),"users","purple",True),
+        _kpi("فواتير مبيعات الشهر",income,"trending-up","green",True),_kpi("فواتير مشتريات الشهر",expense,"trending-down","orange",True),
+        _kpi("فرق الفواتير (ليس صافي الربح)",_difference(income, expense),"activity","blue",True),_kpi("الذمم المدينة",_sum("Sales Invoice",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0},"outstanding_amount"),"users","purple",True),
         _kpi("الذمم الدائنة",_sum("Purchase Invoice",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0},"outstanding_amount"),"credit-card","orange",True),
         _kpi("قيود هذا الشهر",_count("Journal Entry",{"docstatus":1,"posting_date":["between",[start,end]]}),"book-open","blue")]
-    p["chart"]={"title":"الإيرادات الشهرية", "values":_monthly_sum("Sales Invoice","posting_date","grand_total",{"docstatus":1,"is_return":0})}
+    p["chart"]={"title":"الفواتير مبيعات الشهرية", "values":_monthly_sum("Sales Invoice","posting_date","grand_total",{"docstatus":1,"is_return":0})}
     p["ranking"]={"title":"أعلى العملاء مديونية", "rows":_group_sum("Sales Invoice","customer","outstanding_amount",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0})}
     p["quick_actions"]=[_action("قيد يومية","Journal Entry","book-open"),_action("سند قبض/صرف","Payment Entry","credit-card"),_action("فاتورة مبيعات","Sales Invoice","file-plus"),_action("فاتورة مشتريات","Purchase Invoice","file-plus"),_action("تسوية بنكية","Bank Reconciliation Tool","repeat","/app/bank-reconciliation-tool"),_action("الأستاذ العام","General Ledger","bar-chart-2","/app/query-report/General Ledger")]
     p["tables"]=[
@@ -198,7 +249,7 @@ def _projects():
 def _hr():
     p=_base_payload("hr","الموارد البشرية")
     p["kpis"]=[_kpi("الموظفون النشطون",_count("Employee",{"status":"Active"}),"users","blue"),_kpi("الحضور اليوم",_count("Attendance",{"attendance_date":nowdate(),"status":"Present","docstatus":1}),"user-check","green"),_kpi("الإجازات المفتوحة",_count("Leave Application",{"docstatus":1,"status":"Open"}),"calendar","purple"),_kpi("مطالبات المصروفات",_count("Expense Claim",{"docstatus":1,"status":["not in",["Paid","Rejected"]]}),"credit-card","orange"),_kpi("طلبات سلفة",_count("Employee Advance",{"docstatus":1,"status":["not in",["Paid","Cancelled","Returned"]]}),"dollar-sign","blue"),_kpi("الوظائف الشاغرة",_count("Job Opening",{"status":"Open"}),"briefcase","purple")]
-    p["chart"]={"title":"المصروفات الشهرية للموظفين","values":_monthly_sum("Expense Claim","posting_date","total_claimed_amount",{"docstatus":1})}
+    p["chart"]={"title":"الفواتير مشتريات الشهرية للموظفين","values":_monthly_sum("Expense Claim","posting_date","total_claimed_amount",{"docstatus":1})}
     p["ranking"]={"title":"أعلى مطالبات المصروفات", "rows":_group_sum("Expense Claim","employee_name","total_claimed_amount",{"docstatus":1},5)}
     p["quick_actions"]=[_action("موظف جديد","Employee","user-plus"),_action("حضور","Attendance","user-check"),_action("طلب إجازة","Leave Application","calendar"),_action("مطالبة مصروف","Expense Claim","credit-card"),_action("سلفة موظف","Employee Advance","dollar-sign"),_action("مسير رواتب","Payroll Entry","file-text")]
     p["tables"]=[_table("آخر الموظفين",[{"field":"name","label":"الكود"},{"field":"employee_name","label":"الموظف"},{"field":"department","label":"القسم"},{"field":"status","label":"الحالة"}],_recent("Employee",["name","employee_name","department","status"]),"Employee"),_table("الإجازات",[{"field":"name","label":"الطلب"},{"field":"employee_name","label":"الموظف"},{"field":"from_date","label":"من"},{"field":"to_date","label":"إلى"}],_recent("Leave Application",["name","employee_name","from_date","to_date"],{"docstatus":1}),"Leave Application"),_table("مطالبات المصروف",[{"field":"name","label":"المطالبة"},{"field":"employee_name","label":"الموظف"},{"field":"posting_date","label":"التاريخ"},{"field":"total_claimed_amount","label":"المبلغ","money":1}],_recent("Expense Claim",["name","employee_name","posting_date","total_claimed_amount"],{"docstatus":1}),"Expense Claim"),_table("الحضور اليوم",[{"field":"name","label":"السجل"},{"field":"employee_name","label":"الموظف"},{"field":"status","label":"الحالة"},{"field":"attendance_date","label":"التاريخ"}],_recent("Attendance",["name","employee_name","status","attendance_date"],{"attendance_date":nowdate(),"docstatus":1}),"Attendance")]
@@ -230,7 +281,7 @@ def _executive():
     p=_base_payload("dashboard","لوحة القيادة")
     income=_sum("Sales Invoice",{"docstatus":1,"posting_date":["between",[start,end]],"is_return":0},"grand_total")
     purchases=_sum("Purchase Invoice",{"docstatus":1,"posting_date":["between",[start,end]],"is_return":0},"grand_total")
-    p["kpis"]=[_kpi("مبيعات الشهر",income,"trending-up","green",True),_kpi("مشتريات الشهر",purchases,"shopping-cart","purple",True),_kpi("صافي تقريبي",income-purchases,"activity","blue",True),_kpi("مستحقات العملاء",_sum("Sales Invoice",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0},"outstanding_amount"),"credit-card","orange",True),_kpi("المشاريع المفتوحة",_count("Project",{"status":"Open"}),"briefcase","blue"),_kpi("الموظفون",_count("Employee",{"status":"Active"}),"users","purple")]
+    p["kpis"]=[_kpi("مبيعات الشهر",income,"trending-up","green",True),_kpi("مشتريات الشهر",purchases,"shopping-cart","purple",True),_kpi("فرق الفواتير (ليس صافي الربح)",_difference(income, purchases),"activity","blue",True),_kpi("مستحقات العملاء",_sum("Sales Invoice",{"docstatus":1,"outstanding_amount":[">",0],"is_return":0},"outstanding_amount"),"credit-card","orange",True),_kpi("المشاريع المفتوحة",_count("Project",{"status":"Open"}),"briefcase","blue"),_kpi("الموظفون",_count("Employee",{"status":"Active"}),"users","purple")]
     p["chart"]={"title":"المبيعات الشهرية","values":_monthly_sum("Sales Invoice","posting_date","grand_total",{"docstatus":1,"is_return":0})}
     p["ranking"]={"title":"أفضل العملاء", "rows":_group_sum("Sales Invoice","customer","grand_total",{"docstatus":1,"posting_date":["between",[start,end]],"is_return":0})}
     p["quick_actions"]=[_action("المبيعات","","trending-up","/app/elite-sales"),_action("المشتريات","","shopping-cart","/app/elite-purchases"),_action("الحسابات","","bar-chart-2","/app/elite-accounts"),_action("المخزون","","package","/app/elite-stock"),_action("المشاريع","","briefcase","/app/elite-projects"),_action("الموارد البشرية","","users","/app/elite-hr")]
@@ -242,8 +293,23 @@ BUILDERS={"dashboard":_executive,"sales":_sales,"purchases":_purchases,"accounts
 
 
 @frappe.whitelist()
-def get_dashboard(module="dashboard"):
+def get_dashboard(module="dashboard", company=None):
     module=(module or "dashboard").strip().lower()
     if module not in BUILDERS:
         frappe.throw("Unknown Elite dashboard module")
-    return BUILDERS[module]()
+    companies = frappe.get_list("Company", fields=["name", "default_currency"], order_by="name", limit_page_length=0)
+    if not companies:
+        frappe.throw("لا توجد شركة متاحة لعرض بياناتها.")
+    preferred = company or frappe.defaults.get_user_default("Company")
+    selected = next((row for row in companies if row["name"] == preferred), None)
+    if company and selected is None:
+        frappe.throw("الشركة المطلوبة غير متاحة.", frappe.PermissionError)
+    selected = selected or companies[0]
+    token = _context.set({"company": selected["name"], "currency": selected["default_currency"], "warnings": []})
+    try:
+        result = BUILDERS[module]()
+        result["companies"] = [row["name"] for row in companies]
+        result["ranking"]["money"] = module in {"dashboard", "sales", "purchases", "accounts", "projects", "hr"}
+        return result
+    finally:
+        _context.reset(token)

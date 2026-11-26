@@ -97,14 +97,107 @@
     };
     draw(); let timer; input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(draw,220)}); ov.addEventListener('click',e=>{if(e.target===ov)ov.remove()}); input.addEventListener('keydown',e=>{if(e.key==='Escape')ov.remove();if(e.key==='Enter'){res.querySelector('a')?.click()}});setTimeout(()=>input.focus(),40);
   }
+  function getOpenForm(){
+    const frm=window.cur_frm;
+    if(!frm||!frm.doc||!frm.doctype||frappe.get_route?.()[0]!=="Form") return null;
+    return frm;
+  }
+  function docIsDraft(frm){
+    return Boolean(frm.meta?.is_submittable) && Number(frm.doc.docstatus || 0)===0;
+  }
+  function ensureDraftBadge(frm){
+    const titleHost=document.querySelector('.page-head .page-title,.page-head .title-area,.page-title');
+    if(!titleHost) return;
+    let badge=titleHost.querySelector('.elite-draft-status');
+    if(!docIsDraft(frm)){ badge?.remove(); return; }
+    if(!badge){
+      badge=document.createElement('span'); badge.className='elite-draft-status';
+      badge.innerHTML=`<span class="elite-draft-dot"></span><span>${__('مسودة')}</span><small>DRAFT</small>`;
+      titleHost.appendChild(badge);
+    }
+  }
+  async function ensureSavedDraft(frm, actionLabel){
+    if(!frm) throw new Error('No open form');
+    const isNew=frm.is_new?.() || !frm.doc.name || String(frm.doc.name).startsWith('new-');
+    const dirty=frm.is_dirty?.();
+    if(!isNew && !dirty) return frm;
+    frappe.show_alert({message:__(`سيتم حفظ التغييرات أولاً لإتاحة ${actionLabel}`),indicator:'blue'},5);
+    await frm.save();
+    if(frm.is_new?.() || frm.is_dirty?.()) throw new Error('Document was not saved');
+    ensureDraftBadge(frm);
+    return frm;
+  }
+  async function openElitePrintPreview(frm){
+    try{
+      await ensureSavedDraft(frm,__('معاينة الطباعة'));
+      if(frm.print_doc){ await frm.print_doc(); return; }
+      const dt=encodeURIComponent(frm.doctype), name=encodeURIComponent(frm.doc.name);
+      window.open(`/app/print/${dt}/${name}`,'_blank','noopener');
+    }catch(e){
+      console.error(e); frappe.msgprint({title:__('تعذر فتح المعاينة'),message:__('راجع الحقول الإلزامية ثم حاول مرة أخرى.'),indicator:'red'});
+    }
+  }
+  async function downloadElitePdf(frm){
+    try{
+      await ensureSavedDraft(frm,__('تنزيل PDF'));
+      const dt=encodeURIComponent(frm.doctype), name=encodeURIComponent(frm.doc.name);
+      const format=encodeURIComponent(frm.meta?.default_print_format || 'Standard');
+      const url=`/api/method/frappe.utils.print_format.download_pdf?doctype=${dt}&name=${name}&format=${format}&no_letterhead=0&_lang=${encodeURIComponent(frappe.boot?.lang||'ar')}`;
+      const response=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/pdf'}});
+      if(!response.ok || !(response.headers.get('content-type')||'').toLowerCase().includes('application/pdf')) {
+        throw new Error(`PDF request failed (${response.status})`);
+      }
+      const blob=await response.blob();
+      if(!blob.size) throw new Error('Empty PDF');
+      const objectUrl=URL.createObjectURL(blob);
+      try {
+        const a=document.createElement('a'); a.href=objectUrl;
+        a.download=String(frm.doc.name).replace(/[\\/:*?"<>|]/g,'_')+'.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+      } finally { setTimeout(()=>URL.revokeObjectURL(objectUrl),30000); }
+      frappe.show_alert({message:__('تم تجهيز ملف PDF وبدء التنزيل'),indicator:'green'});
+    }catch(e){
+      console.error(e); frappe.msgprint({title:__('تعذر إنشاء PDF'),message:__('راجع الحقول الإلزامية أو صلاحية الطباعة ثم حاول مرة أخرى.'),indicator:'red'});
+    }
+  }
+  async function saveAsEliteDraft(frm){
+    try{
+      if(!frm || !docIsDraft(frm)) return;
+      await frm.save();
+      if(frm.is_new?.() || frm.is_dirty?.()) throw new Error('Document was not saved');
+      ensureDraftBadge(frm);
+      frappe.show_alert({message:__('تم الحفظ كمسودة'),indicator:'green'});
+    }catch(e){ console.error(e); frappe.msgprint({message:__('تعذر الحفظ. راجع الحقول والصلاحيات.'),indicator:'red'}); }
+  }
+  async function runFormAction(button, action){
+    const frm=getOpenForm();
+    if(!frm || frm.__eliteActionBusy) return;
+    frm.__eliteActionBusy=true;
+    const buttons=button.closest('.elite-form-toolbar').querySelectorAll('button');
+    buttons.forEach(b=>b.disabled=true);
+    try { await action(frm); }
+    finally { frm.__eliteActionBusy=false; buttons.forEach(b=>b.disabled=false); }
+  }
   function formPolish(){
-    const form=document.querySelector('.form-layout'); if(!form||document.querySelector('.elite-form-toolbar'))return;
+    const form=document.querySelector('.form-layout'); if(!form)return;
+    const frm=getOpenForm(); if(!frm)return;
+    ensureDraftBadge(frm);
     const head=document.querySelector('.page-head .page-actions'); if(!head)return;
-    const bar=document.createElement('div');bar.className='elite-form-toolbar';bar.innerHTML=`<button class="btn btn-default" type="button">${__('طباعة')}</button><button class="btn btn-default" type="button">${__('PDF')}</button><button class="btn btn-default" type="button">${__('نسخ الرابط')}</button>`;
-    head.prepend(bar); const b=bar.querySelectorAll('button');
-    b[0].onclick=()=>document.querySelector('[data-label="Print"],.menu-btn-group .dropdown-menu a[data-label="Print"]')?.click();
-    b[1].onclick=()=>frappe.ui.form.get_open_grid_form?null:window.print();
-    b[2].onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>frappe.show_alert({message:__('تم نسخ الرابط'),indicator:'blue'}));
+    let bar=head.querySelector('.elite-form-toolbar');
+    if(!bar){
+      bar=document.createElement('div');bar.className='elite-form-toolbar';
+      bar.innerHTML=`<button class="btn btn-default elite-preview-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('معاينة طباعة')}</span></button><button class="btn btn-default elite-pdf-btn" type="button">${frappe.utils.icon('file','sm')}<span>${__('PDF مباشر')}</span></button><button class="btn btn-default elite-draft-btn" type="button">${frappe.utils.icon('save','sm')}<span>${__('حفظ كمسودة')}</span></button><button class="btn btn-default elite-copy-btn" type="button">${frappe.utils.icon('link','sm')}<span>${__('نسخ الرابط')}</span></button>`;
+      head.prepend(bar);
+      bar.querySelector('.elite-preview-btn').addEventListener('click',e=>runFormAction(e.currentTarget,openElitePrintPreview));
+      bar.querySelector('.elite-pdf-btn').addEventListener('click',e=>runFormAction(e.currentTarget,downloadElitePdf));
+      bar.querySelector('.elite-draft-btn').addEventListener('click',e=>runFormAction(e.currentTarget,saveAsEliteDraft));
+      bar.querySelector('.elite-copy-btn').addEventListener('click',()=>{
+        if(navigator.clipboard?.writeText) navigator.clipboard.writeText(location.href).then(()=>frappe.show_alert({message:__('تم نسخ الرابط'),indicator:'blue'}));
+      });
+    }
+    bar.querySelectorAll('.elite-preview-btn,.elite-pdf-btn').forEach(b=>b.hidden=Boolean(frm.meta?.issingle || frm.meta?.istable));
+    const draftBtn=bar.querySelector('.elite-draft-btn');
+    if(draftBtn) draftBtn.style.display=docIsDraft(frm)?'inline-flex':'none';
   }
   function listPolish(){
     document.querySelectorAll('.list-row-container').forEach(r=>{if(r.dataset.eliteV5)return;r.dataset.eliteV5='1';r.addEventListener('dblclick',()=>r.querySelector('a')?.click())});
