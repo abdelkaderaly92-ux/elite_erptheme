@@ -127,22 +127,26 @@
     ensureDraftBadge(frm);
     return frm;
   }
-  async function openElitePrintPreview(frm){
+  function printQuery(frm){
+    return new URLSearchParams({doctype:frm.doctype,name:frm.doc.name,
+      format:frm.meta?.default_print_format||'Standard',
+      no_letterhead:'0',_lang:frappe.boot?.lang||'ar'});
+  }
+  async function openElitePrintPreview(frm, triggerPrint=false){
     try{
       await ensureSavedDraft(frm,__('معاينة الطباعة'));
-      if(frm.print_doc){ await frm.print_doc(); return; }
-      const dt=encodeURIComponent(frm.doctype), name=encodeURIComponent(frm.doc.name);
-      window.open(`/app/print/${dt}/${name}`,'_blank','noopener');
+      const params=printQuery(frm);
+      if(triggerPrint) params.set('trigger_print','1');
+      // Same-tab navigation also works after asynchronous save without popup blockers.
+      window.location.assign(`/printview?${params.toString()}`);
     }catch(e){
-      console.error(e); frappe.msgprint({title:__('تعذر فتح المعاينة'),message:__('راجع الحقول الإلزامية ثم حاول مرة أخرى.'),indicator:'red'});
+      console.error(e); frappe.msgprint({title:__('تعذر فتح المعاينة'),message:__('راجع الحقول الإلزامية وصلاحيات الحفظ ثم حاول مرة أخرى.'),indicator:'red'});
     }
   }
   async function downloadElitePdf(frm){
     try{
       await ensureSavedDraft(frm,__('تنزيل PDF'));
-      const dt=encodeURIComponent(frm.doctype), name=encodeURIComponent(frm.doc.name);
-      const format=encodeURIComponent(frm.meta?.default_print_format || 'Standard');
-      const url=`/api/method/frappe.utils.print_format.download_pdf?doctype=${dt}&name=${name}&format=${format}&no_letterhead=0&_lang=${encodeURIComponent(frappe.boot?.lang||'ar')}`;
+      const url=`/api/method/frappe.utils.print_format.download_pdf?${printQuery(frm).toString()}`;
       const response=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/pdf'}});
       if(!response.ok || !(response.headers.get('content-type')||'').toLowerCase().includes('application/pdf')) {
         throw new Error(`PDF request failed (${response.status})`);
@@ -157,7 +161,7 @@
       } finally { setTimeout(()=>URL.revokeObjectURL(objectUrl),30000); }
       frappe.show_alert({message:__('تم تجهيز ملف PDF وبدء التنزيل'),indicator:'green'});
     }catch(e){
-      console.error(e); frappe.msgprint({title:__('تعذر إنشاء PDF'),message:__('راجع الحقول الإلزامية أو صلاحية الطباعة ثم حاول مرة أخرى.'),indicator:'red'});
+      console.error(e); frappe.msgprint({title:__('تعذر إنشاء PDF'),message:__('تعذر تنزيل PDF. تحقق من صلاحية الطباعة والسماح بطباعة المسودات وإعداد محرك PDF على الخادم. يمكنك استخدام زر طباعة ثم الحفظ كـ PDF من المتصفح.'),indicator:'red'});
     }
   }
   async function saveAsEliteDraft(frm){
@@ -171,7 +175,8 @@
   }
   async function runFormAction(button, action){
     const frm=getOpenForm();
-    if(!frm || frm.__eliteActionBusy) return;
+    if(!frm){ frappe.msgprint(__('افتح مستندًا أولاً لاستخدام الطباعة أو PDF.')); return; }
+    if(frm.__eliteActionBusy) return;
     frm.__eliteActionBusy=true;
     const buttons=button.closest('.elite-form-toolbar').querySelectorAll('button');
     buttons.forEach(b=>b.disabled=true);
@@ -184,18 +189,20 @@
     ensureDraftBadge(frm);
     const head=document.querySelector('.page-head .page-actions'); if(!head)return;
     let bar=head.querySelector('.elite-form-toolbar');
+    if(bar && bar.dataset.eliteVersion!=='6.2.2'){bar.remove();bar=null;}
     if(!bar){
-      bar=document.createElement('div');bar.className='elite-form-toolbar';
-      bar.innerHTML=`<button class="btn btn-default elite-preview-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('معاينة طباعة')}</span></button><button class="btn btn-default elite-pdf-btn" type="button">${frappe.utils.icon('file','sm')}<span>${__('PDF مباشر')}</span></button><button class="btn btn-default elite-draft-btn" type="button">${frappe.utils.icon('save','sm')}<span>${__('حفظ كمسودة')}</span></button><button class="btn btn-default elite-copy-btn" type="button">${frappe.utils.icon('link','sm')}<span>${__('نسخ الرابط')}</span></button>`;
+      bar=document.createElement('div');bar.className='elite-form-toolbar';bar.dataset.eliteVersion='6.2.2';
+      bar.innerHTML=`<button class="btn btn-default elite-preview-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('معاينة')}</span></button><button class="btn btn-default elite-print-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('طباعة')}</span></button><button class="btn btn-default elite-pdf-btn" type="button">${frappe.utils.icon('file','sm')}<span>${__('PDF مباشر')}</span></button><button class="btn btn-default elite-draft-btn" type="button">${frappe.utils.icon('save','sm')}<span>${__('حفظ كمسودة')}</span></button><button class="btn btn-default elite-copy-btn" type="button">${frappe.utils.icon('link','sm')}<span>${__('نسخ الرابط')}</span></button>`;
       head.prepend(bar);
       bar.querySelector('.elite-preview-btn').addEventListener('click',e=>runFormAction(e.currentTarget,openElitePrintPreview));
+      bar.querySelector('.elite-print-btn').addEventListener('click',e=>runFormAction(e.currentTarget,frm=>openElitePrintPreview(frm,true)));
       bar.querySelector('.elite-pdf-btn').addEventListener('click',e=>runFormAction(e.currentTarget,downloadElitePdf));
       bar.querySelector('.elite-draft-btn').addEventListener('click',e=>runFormAction(e.currentTarget,saveAsEliteDraft));
       bar.querySelector('.elite-copy-btn').addEventListener('click',()=>{
         if(navigator.clipboard?.writeText) navigator.clipboard.writeText(location.href).then(()=>frappe.show_alert({message:__('تم نسخ الرابط'),indicator:'blue'}));
       });
     }
-    bar.querySelectorAll('.elite-preview-btn,.elite-pdf-btn').forEach(b=>b.hidden=Boolean(frm.meta?.issingle || frm.meta?.istable));
+    bar.querySelectorAll('.elite-preview-btn,.elite-print-btn,.elite-pdf-btn').forEach(b=>b.hidden=Boolean(frm.meta?.issingle || frm.meta?.istable));
     const draftBtn=bar.querySelector('.elite-draft-btn');
     if(draftBtn) draftBtn.style.display=docIsDraft(frm)?'inline-flex':'none';
   }
