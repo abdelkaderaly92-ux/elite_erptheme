@@ -12,7 +12,7 @@ vm.createContext(context);
 const at=source.lastIndexOf('})();');
 vm.runInContext(source.slice(0,at)+'globalThis.testAPI={openElitePrintPreview,printQuery,ensureDraftBadge,ensureSavedDraft,downloadElitePdf,saveAsEliteDraft,runFormAction};'+source.slice(at),context);
 const api=context.testAPI;
-const form={doc:{name:'INV-1',docstatus:0},doctype:'Sales Invoice',meta:{is_submittable:1},is_new:()=>false,is_dirty:()=>false,save:async()=>{}};
+const form={doc:{name:'INV-1',docstatus:0},doctype:'Sales Invoice',meta:{is_submittable:1},page:{wrapper:{querySelector:()=>host}},is_new:()=>false,is_dirty:()=>false,save:async()=>{}};
 (async()=>{
  api.ensureDraftBadge(form);for(let n=0;n<100;n++)api.ensureDraftBadge(form);
  assert.equal(writes,1,'badge must not mutate DOM on repeated refresh');
