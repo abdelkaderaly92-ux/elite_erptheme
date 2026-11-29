@@ -192,3 +192,15 @@ body.elite-erp-theme{background:var(--elite-bg)!important;color:var(--elite-text
 .elite-form-toolbar button:disabled{opacity:.55;cursor:wait}
 .elite-form-toolbar [hidden]{display:none!important}
 @media(max-width:768px){.elite-form-toolbar{display:flex;flex-wrap:wrap;gap:4px}}
+
+/* 6.2.4: compact, consistent document actions and print-format selection */
+.elite-erp-theme .elite-form-toolbar{gap:6px;margin-inline-end:8px;max-width:100%;align-items:center}
+.elite-erp-theme .elite-form-toolbar .btn{height:32px!important;min-height:32px!important;padding:5px 9px!important;font-size:12px!important;font-weight:600!important;line-height:20px!important;gap:5px;border-radius:7px!important;white-space:nowrap}
+.elite-erp-theme .elite-form-toolbar svg.elite-action-icon{display:block;width:16px!important;height:16px!important;min-width:16px;max-width:16px;flex:0 0 16px;vertical-align:middle}
+.elite-format-field{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:#475467;max-width:100%}
+.elite-print-format{height:32px;min-width:130px;max-width:210px;border:1px solid #dbe4f0;border-radius:7px;background:#fff;color:#344054;padding:3px 7px;font:inherit}
+.elite-print-format:focus-visible,.elite-form-toolbar .btn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.elite-erp-theme .elite-auto-nav svg,.elite-erp-theme .elite-module-tabs svg,.elite-erp-theme .elite-doc-icon svg{width:16px!important;height:16px!important;flex-shrink:0}
+.elite-erp-theme .elite-quick-action svg,.elite-erp-theme .elite-kpi-icon svg{width:20px!important;height:20px!important;flex-shrink:0}
+@media(max-width:900px){.elite-erp-theme .elite-form-toolbar .btn{padding:6px!important;min-width:32px}.elite-format-field>span{display:none}.elite-print-format{min-width:110px;max-width:165px}}
+@media(max-width:480px){.elite-erp-theme .elite-form-toolbar{gap:4px;margin-inline-end:0}.elite-print-format{max-width:140px}}

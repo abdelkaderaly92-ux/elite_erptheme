@@ -134,9 +134,51 @@
     ensureDraftBadge(frm);
     return frm;
   }
+  function availablePrintFormats(frm){
+    let names=frappe.meta?.get_print_formats?.(frm.doctype)||['Standard'];
+    return [...new Set(names)].filter(name=>{
+      const format=frappe.get_doc?.(':Print Format',name);
+      return !format || (!Number(format.disabled) && !Number(format.raw_printing) && format.print_format_type!=='JS');
+    });
+  }
+  function selectedPrintFormat(frm){
+    const names=availablePrintFormats(frm);
+    const preferred=frm.__elitePrintFormat||frm.meta?.default_print_format||'Standard';
+    return names.includes(preferred)?preferred:(names.includes('Standard')?'Standard':names[0]||'Standard');
+  }
+  function syncPrintFormatSelector(frm,bar){
+    let label=bar.querySelector('.elite-format-field');
+    if(!label){
+      label=document.createElement('label');label.className='elite-format-field';
+      const caption=document.createElement('span');caption.textContent=__('تنسيق الطباعة');label.appendChild(caption);
+      const select=document.createElement('select');select.className='elite-print-format';select.title=__('تنسيق الطباعة');
+      select.addEventListener('change',()=>{const active=getOpenForm();if(active && formActions(active)?.contains(bar))active.__elitePrintFormat=select.value;});
+      label.appendChild(select);bar.prepend(label);
+    }
+    const select=label.querySelector('.elite-print-format');
+    const names=availablePrintFormats(frm), signature=JSON.stringify([frm.doctype,names]);
+    if(select.dataset.options!==signature){
+      select.replaceChildren();
+      names.forEach(name=>{const option=document.createElement('option');option.value=name;option.textContent=name==='Standard'?__('قياسي'):name;select.appendChild(option);});
+      select.dataset.options=signature;
+    }
+    select.value=selectedPrintFormat(frm);
+    select.disabled=Boolean(frm.__eliteActionBusy);
+    label.hidden=Boolean(frm.meta?.issingle||frm.meta?.istable);
+  }
+  function toolbarIcon(name){
+    const paths={
+      preview:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+      print:'<path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/>',
+      pdf:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6"/>',
+      save:'<path d="M19 21H3V3h15l3 3v15zM7 3v6h10V3M7 21v-8h10v8"/>',
+      link:'<path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/>'
+    };
+    return `<svg class="elite-action-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+  }
   function printQuery(frm){
     return new URLSearchParams({doctype:frm.doctype,name:frm.doc.name,
-      format:frm.meta?.default_print_format||'Standard',
+      format:selectedPrintFormat(frm),
       no_letterhead:'0',_lang:frappe.boot?.lang||'ar'});
   }
   async function openElitePrintPreview(frm, triggerPrint=false){
@@ -185,7 +227,7 @@
     if(!frm){ frappe.msgprint(__('افتح مستندًا أولاً لاستخدام الطباعة أو PDF.')); return; }
     if(frm.__eliteActionBusy) return;
     frm.__eliteActionBusy=true;
-    const buttons=button.closest('.elite-form-toolbar').querySelectorAll('button');
+    const buttons=button.closest('.elite-form-toolbar').querySelectorAll('button,select');
     buttons.forEach(b=>b.disabled=true);
     try { await action(frm); }
     finally { frm.__eliteActionBusy=false; buttons.forEach(b=>b.disabled=false); }
@@ -203,10 +245,10 @@
     if(!frm || !head) return;
     ensureDraftBadge(frm);
     let bar=head.querySelector('.elite-form-toolbar');
-    if(bar && bar.dataset.eliteVersion!=='6.2.3'){bar.remove();bar=null;}
+    if(bar && bar.dataset.eliteVersion!=='6.2.4'){bar.remove();bar=null;}
     if(!bar){
-      bar=document.createElement('div');bar.className='elite-form-toolbar';bar.dataset.eliteVersion='6.2.3';
-      bar.innerHTML=`<button class="btn btn-default elite-preview-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('معاينة')}</span></button><button class="btn btn-default elite-print-btn" type="button">${frappe.utils.icon('printer','sm')}<span>${__('طباعة')}</span></button><button class="btn btn-default elite-pdf-btn" type="button">${frappe.utils.icon('file','sm')}<span>${__('PDF مباشر')}</span></button><button class="btn btn-default elite-draft-btn" type="button">${frappe.utils.icon('save','sm')}<span>${__('حفظ كمسودة')}</span></button><button class="btn btn-default elite-copy-btn" type="button">${frappe.utils.icon('link','sm')}<span>${__('نسخ الرابط')}</span></button>`;
+      bar=document.createElement('div');bar.className='elite-form-toolbar';bar.dataset.eliteVersion='6.2.4';
+      bar.innerHTML=[['preview','معاينة'],['print','طباعة'],['pdf','PDF'],['draft','حفظ كمسودة'],['copy','نسخ الرابط']].map(([key,label])=>`<button class="btn btn-default elite-${key}-btn" type="button" title="${__(label)}" aria-label="${__(label)}">${toolbarIcon({draft:'save',copy:'link'}[key]||key)}<span>${__(label)}</span></button>`).join('');
       head.prepend(bar);
       bar.querySelector('.elite-preview-btn').addEventListener('click',e=>runFormAction(e.currentTarget,openElitePrintPreview));
       bar.querySelector('.elite-print-btn').addEventListener('click',e=>runFormAction(e.currentTarget,frm=>openElitePrintPreview(frm,true)));
@@ -216,6 +258,7 @@
         if(navigator.clipboard?.writeText) navigator.clipboard.writeText(location.href).then(()=>frappe.show_alert({message:__('تم نسخ الرابط'),indicator:'blue'}));
       });
     }
+    syncPrintFormatSelector(frm,bar);
     bar.querySelectorAll('.elite-preview-btn,.elite-print-btn,.elite-pdf-btn').forEach(b=>b.hidden=Boolean(frm.meta?.issingle || frm.meta?.istable));
     const draftBtn=bar.querySelector('.elite-draft-btn');
     if(draftBtn) draftBtn.hidden=!docIsDraft(frm);

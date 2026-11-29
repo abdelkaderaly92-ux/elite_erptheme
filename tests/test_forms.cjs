@@ -7,7 +7,7 @@ const document={readyState:'loading',addEventListener(){},querySelector:()=>host
 const frappe={get_route:()=>['Form'],show_alert:x=>alerts.push(x),msgprint:x=>errors.push(x),boot:{lang:'ar'}};
 let response;
 const context={document,frappe,window:{location:{assign:url=>context.lastNavigation=url}},URLSearchParams,__:x=>x,console:{error(){}},setTimeout(){},
- URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},fetch:async()=>{fetchCalls++;return response;}};
+ URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},fetch:async(url)=>{context.lastFetch=url;fetchCalls++;return response;}};
 vm.createContext(context);
 const at=source.lastIndexOf('})();');
 vm.runInContext(source.slice(0,at)+'globalThis.testAPI={openElitePrintPreview,printQuery,ensureDraftBadge,ensureSavedDraft,downloadElitePdf,saveAsEliteDraft,runFormAction};'+source.slice(at),context);
@@ -43,5 +43,15 @@ const form={doc:{name:'INV-1',docstatus:0},doctype:'Sales Invoice',meta:{is_subm
    save:async()=>{saved=true;fresh.doc.name='INV-SAVED';}};
  await api.openElitePrintPreview(fresh);
  assert.equal(new URL(context.lastNavigation,'https://example.test').searchParams.get('name'),'INV-SAVED');
- console.log('PASS: printview preview/print, encoded names, failed/new document save; idempotent badge, submitted state, failed save, PDF HTTP/content errors, valid PDF, duplicate-action guard');
+ frappe.meta={get_print_formats:dt=>dt==='Quotation'?['Standard','عرض عربي']:['Standard','فاتورة & ضريبة','Disabled','Raw']};
+ frappe.get_doc=(dt,name)=>name==='Disabled'?{disabled:1}:name==='Raw'?{raw_printing:1}:{};
+ form.__elitePrintFormat='فاتورة & ضريبة';
+ await api.openElitePrintPreview(form);assert.equal(new URL(context.lastNavigation,'https://example.test').searchParams.get('format'),'فاتورة & ضريبة');
+ await api.openElitePrintPreview(form,true);assert.equal(new URL(context.lastNavigation,'https://example.test').searchParams.get('format'),'فاتورة & ضريبة');
+ await api.downloadElitePdf(form);assert.equal(new URL(context.lastFetch,'https://example.test').searchParams.get('format'),'فاتورة & ضريبة');
+ assert.equal(api.printQuery({...form,doctype:'Quotation'}).get('format'),'Standard','invoice format must not leak to quotation');
+ assert.equal(api.printQuery({...form,__elitePrintFormat:'Disabled'}).get('format'),'Standard');
+ assert.equal(api.printQuery({...form,__elitePrintFormat:'Raw'}).get('format'),'Standard');
+ assert.equal(api.printQuery({...form,__elitePrintFormat:null,meta:{default_print_format:'فاتورة & ضريبة'}}).get('format'),'فاتورة & ضريبة');
+ console.log('PASS: selected print formats in preview/print/PDF, document isolation and unavailable template fallback; printview preview/print, encoded names, failed/new document save; idempotent badge, submitted state, failed save, PDF HTTP/content errors, valid PDF, duplicate-action guard');
 })().catch(e=>{console.error(e);process.exitCode=1});
