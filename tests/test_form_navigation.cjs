@@ -15,13 +15,13 @@ const body=new Element(),home=body.appendChild(new Element('page-container'));
 const homeHead=home.appendChild(new Element('page-actions'));
 homeHead.appendChild(new Element('elite-form-toolbar'));
 home.appendChild(new Element('elite-draft-status'));
-function makeForm(doctype,name){const root=body.appendChild(new Element('page-container'));const title=root.appendChild(new Element('page-title'));const actions=root.appendChild(new Element('page-actions'));return {doctype,doc:{name,docstatus:0},meta:{is_submittable:1},page:{wrapper:root,page_actions:{get:()=>actions}},title,actions};}
+function makeForm(doctype,name){const root=body.appendChild(new Element('page-container'));const title=root.appendChild(new Element('page-title'));const header=root.appendChild(new Element('page-actions'));const actions=root.appendChild(new Element('layout-main-section'));return {doctype,doc:{name,docstatus:0},meta:{is_submittable:1},page:{wrapper:root,page_actions:{get:()=>header},main:{get:()=>actions}},title,actions,header};}
 const quotation=makeForm('Quotation','Q-1'),invoice=makeForm('Sales Invoice','INV-1');
 let route=['Form','Quotation','Q-1'];
 const document={body,readyState:'loading',addEventListener(){},createElement:()=>new Element(),querySelectorAll:s=>body.querySelectorAll(s)};
 const context={document,window:{cur_frm:quotation},frappe:{get_route:()=>route,utils:{icon:()=>''},meta:{get_print_formats:dt=>['Standard',dt+' Custom']}},__:x=>x,setTimeout(){},console};
 vm.createContext(context);let source=fs.readFileSync('elite_erpnext_theme/public/js/elite_erp.js','utf8');const end=source.lastIndexOf('})();');source=source.slice(0,end)+'globalThis.polish=formPolish;'+source.slice(end);vm.runInContext(source,context);
-context.polish();assert.equal(homeHead.children.length,0);assert.equal(quotation.actions.querySelectorAll('.elite-form-toolbar').length,1);assert.equal(invoice.actions.children.length,0);
+context.polish();assert.equal(quotation.header.children.length,0,'custom controls must not crowd the document header');assert.equal(homeHead.children.length,0);assert.equal(quotation.actions.querySelectorAll('.elite-form-toolbar').length,1);assert.equal(invoice.actions.children.length,0);
 context.polish();assert.equal(quotation.actions.children.length,1,'refresh must not duplicate controls');
 const selector=quotation.actions.querySelector('.elite-print-format');selector.value='Quotation Custom';selector.listeners.change();
 context.polish();assert.equal(selector.value,'Quotation Custom');assert.equal(quotation.__elitePrintFormat,'Quotation Custom');

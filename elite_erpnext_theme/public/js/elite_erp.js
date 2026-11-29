@@ -107,7 +107,8 @@
   const domNode=value=>value?.get?.(0)||value?.[0]||value;
   function formRoot(frm){ return domNode(frm?.page?.wrapper)||domNode(frm?.wrapper); }
   function formActions(frm){
-    return domNode(frm?.page?.page_actions)||formRoot(frm)?.querySelector('.page-head .page-actions');
+    // Keep custom actions in normal document flow, outside the narrow title toolbar.
+    return domNode(frm?.page?.main)||formRoot(frm)?.querySelector('.layout-main-section');
   }
   function docIsDraft(frm){
     return Boolean(frm.meta?.is_submittable) && Number(frm.doc.docstatus || 0)===0;
@@ -245,9 +246,9 @@
     if(!frm || !head) return;
     ensureDraftBadge(frm);
     let bar=head.querySelector('.elite-form-toolbar');
-    if(bar && bar.dataset.eliteVersion!=='6.2.4'){bar.remove();bar=null;}
+    if(bar && bar.dataset.eliteVersion!=='6.2.5'){bar.remove();bar=null;}
     if(!bar){
-      bar=document.createElement('div');bar.className='elite-form-toolbar';bar.dataset.eliteVersion='6.2.4';
+      bar=document.createElement('div');bar.className='elite-form-toolbar';bar.dataset.eliteVersion='6.2.5';
       bar.innerHTML=[['preview','معاينة'],['print','طباعة'],['pdf','PDF'],['draft','حفظ كمسودة'],['copy','نسخ الرابط']].map(([key,label])=>`<button class="btn btn-default elite-${key}-btn" type="button" title="${__(label)}" aria-label="${__(label)}">${toolbarIcon({draft:'save',copy:'link'}[key]||key)}<span>${__(label)}</span></button>`).join('');
       head.prepend(bar);
       bar.querySelector('.elite-preview-btn').addEventListener('click',e=>runFormAction(e.currentTarget,openElitePrintPreview));

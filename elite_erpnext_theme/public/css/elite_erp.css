@@ -204,3 +204,10 @@ body.elite-erp-theme{background:var(--elite-bg)!important;color:var(--elite-text
 .elite-erp-theme .elite-quick-action svg,.elite-erp-theme .elite-kpi-icon svg{width:20px!important;height:20px!important;flex-shrink:0}
 @media(max-width:900px){.elite-erp-theme .elite-form-toolbar .btn{padding:6px!important;min-width:32px}.elite-format-field>span{display:none}.elite-print-format{min-width:110px;max-width:165px}}
 @media(max-width:480px){.elite-erp-theme .elite-form-toolbar{gap:4px;margin-inline-end:0}.elite-print-format{max-width:140px}}
+
+/* 6.2.5: standalone document toolbar, never overlay the title or tabs. */
+.elite-erp-theme .layout-main-section > .elite-form-toolbar{position:relative;inset:auto;float:none;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0 0 12px!important;padding:10px 12px;background:#fff;border:1px solid #e5e9f0;border-radius:9px;clear:both}
+.elite-erp-theme .layout-main-section > .elite-form-toolbar .btn{flex:0 0 auto;margin:0!important}
+.elite-erp-theme .layout-main-section > .elite-form-toolbar .elite-format-field{flex:0 1 auto;min-width:0;max-width:100%}
+.elite-erp-theme .layout-main-section > .elite-form-toolbar .btn span{display:inline}
+@media(max-width:600px){.elite-erp-theme .layout-main-section > .elite-form-toolbar{padding:8px;gap:6px}.elite-erp-theme .layout-main-section > .elite-form-toolbar .elite-format-field{flex:1 0 100%}.elite-erp-theme .layout-main-section > .elite-form-toolbar .elite-format-field>span{display:inline}.elite-erp-theme .layout-main-section > .elite-form-toolbar .elite-print-format{flex:1;min-width:0;max-width:100%}}
